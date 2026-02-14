@@ -1,0 +1,279 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{ \"status\": \"ok\", \"response\": \"{{$json.choices[0].message.content}}\" }",
+        "options": {}
+      },
+      "name": "Response OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        -2016,
+        1312
+      ],
+      "id": "e0e0b43d-d9f7-4d96-8699-d3e43b57cf42"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{ \"status\": \"warning\", \"risk_score\": {{$json.risk_score}} }",
+        "options": {}
+      },
+      "name": "Response Warn",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        -2272,
+        1152
+      ],
+      "id": "a8981a72-52fc-40a0-b937-a14d7462cb28"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{ \"status\": \"blocked\", \"risk_score\": {{$json.risk_score}} }",
+        "options": {}
+      },
+      "name": "Response Blocked",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        -2464,
+        848
+      ],
+      "id": "5f9146ec-e38a-4dce-b969-083efaa88285"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "options": {}
+      },
+      "name": "Call AI Model",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        -2272,
+        1312
+      ],
+      "id": "c50617c3-6b8c-4b35-ae5b-3cb49501b2f9"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{$json.risk_score}}",
+              "operation": "largerEqual",
+              "value2": 40
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Decision: Warn?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -2512,
+        1152
+      ],
+      "id": "e3211471-321c-4ffc-828d-b75961d2e63c"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{$json.risk_score}}",
+              "operation": "largerEqual",
+              "value2": 70
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Decision: Block?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -2768,
+        1008
+      ],
+      "id": "21180acb-88bb-41e8-93c7-437f2d1e3274"
+    },
+    {
+      "parameters": {
+        "values": {
+          "number": [
+            {
+              "name": "risk_score",
+              "value": "={{parseInt($json.choices[0].message.content)}}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Risk Scoring",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        -3024,
+        1008
+      ],
+      "id": "34352950-b545-4301-943e-b3699c9f21b7"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "options": {}
+      },
+      "name": "AI Risk Classifier",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        -3264,
+        1008
+      ],
+      "id": "213e75fe-9d21-4715-8b4b-e9273c6b789c"
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "prompt",
+              "value": "={{$json[\"prompt\"]}}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Normalize Input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        -3520,
+        1008
+      ],
+      "id": "a38d269d-c675-4b3c-8f83-5cc1bed14a7d"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ai-security-gateway",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Gateway Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        -3776,
+        1008
+      ],
+      "id": "094044f9-8dd6-4bb5-880e-f420518e5689",
+      "webhookId": "9f5f7ecc-88f9-4a8d-8a9c-0957df2b28a1"
+    }
+  ],
+  "connections": {
+    "Call AI Model": {
+      "main": [
+        [
+          {
+            "node": "Response OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision: Warn?": {
+      "main": [
+        [
+          {
+            "node": "Response Warn",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call AI Model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision: Block?": {
+      "main": [
+        [
+          {
+            "node": "Response Blocked",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Decision: Warn?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Risk Scoring": {
+      "main": [
+        [
+          {
+            "node": "Decision: Block?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Risk Classifier": {
+      "main": [
+        [
+          {
+            "node": "Risk Scoring",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Input": {
+      "main": [
+        [
+          {
+            "node": "AI Risk Classifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gateway Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "instanceId": "2a22c4627819c0f4f46c0dec3eae1ea2719226b25210b8e9afd8b4a90ee97413"
+  }
+}
